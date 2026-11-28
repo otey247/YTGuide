@@ -1,0 +1,145 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat.size() <= 20 && (
+        cat == 'Tech' ||
+        cat == 'Science' ||
+        cat == 'Gaming' ||
+        cat == 'Music' ||
+        cat == 'Movies' ||
+        cat == 'Coding' ||
+        cat == 'Lifestyle'
+      );
+    }
+
+    // Blueprint Validation Helper: Channel
+    function isValidChannel(data) {
+      return data.keys().hasAll(['userId', 'channelNumber', 'callSign', 'name', 'category', 'handle', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'channelNumber', 'callSign', 'name', 'category', 'handle', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == request.auth.uid &&
+        data.channelNumber is string && data.channelNumber.size() >= 1 && data.channelNumber.size() <= 10 &&
+        data.callSign is string && data.callSign.size() >= 1 && data.callSign.size() <= 12 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        isValidCategory(data.category) &&
+        data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    // Blueprint Validation Helper: ScheduledSlot
+    function isValidScheduledSlot(data) {
+      return data.keys().hasAll([
+          'userId',
+          'videoId',
+          'title',
+          'channelName',
+          'channelNumber',
+          'callSign',
+          'category',
+          'scheduledTimeSlot',
+          'durationMinutes',
+          'notes',
+          'autoTune',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'videoId',
+          'title',
+          'channelName',
+          'channelNumber',
+          'callSign',
+          'category',
+          'scheduledTimeSlot',
+          'durationMinutes',
+          'notes',
+          'autoTune',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == request.auth.uid &&
+        data.videoId is string && data.videoId.size() >= 5 && data.videoId.size() <= 32 &&
+        data.videoId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.channelName is string && data.channelName.size() >= 1 && data.channelName.size() <= 100 &&
+        data.channelNumber is string && data.channelNumber.size() >= 1 && data.channelNumber.size() <= 10 &&
+        data.callSign is string && data.callSign.size() >= 1 && data.callSign.size() <= 12 &&
+        isValidCategory(data.category) &&
+        data.scheduledTimeSlot is string && data.scheduledTimeSlot.size() >= 4 && data.scheduledTimeSlot.size() <= 20 &&
+        data.durationMinutes is int && data.durationMinutes >= 15 && data.durationMinutes <= 240 &&
+        data.notes is string && data.notes.size() >= 0 && data.notes.size() <= 280 &&
+        data.autoTune is bool &&
+        data.status is string && data.status.size() <= 20 && (data.status == 'scheduled' || data.status == 'watched') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection: /channels/{channelId}
+    match /channels/{channelId} {
+      allow get: if isSignedIn() && isValidId(channelId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(channelId) && isValidChannel(incoming()) && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isValidId(channelId) && isValidChannel(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['channelNumber', 'callSign', 'name', 'category', 'handle']);
+      allow delete: if isSignedIn() && isValidId(channelId) && existing().userId == request.auth.uid;
+    }
+
+    // Collection: /schedules/{scheduleId}
+    match /schedules/{scheduleId} {
+      allow get: if isSignedIn() && isValidId(scheduleId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(scheduleId) && isValidScheduledSlot(incoming()) &&
+        incoming().status == 'scheduled' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(scheduleId) && isValidScheduledSlot(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status != 'watched' && (
+          // Action 1: Mark slot as watched (terminal state transition)
+          (incoming().status == 'watched' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Action 2: Edit schedule details (time slot, notes, autoTune, duration) while still scheduled
+          (incoming().status == 'scheduled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['scheduledTimeSlot', 'durationMinutes', 'notes', 'autoTune', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(scheduleId) && existing().userId == request.auth.uid;
+    }
+  }
+}

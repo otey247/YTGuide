@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "Channel": {
+      "title": "Channel",
+      "description": "A user-subscribed or custom YouTube channel row in the TV Guide grid.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the user who owns this custom channel subscription.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelNumber": {
+          "type": "string",
+          "description": "Numeric or alphanumeric broadcast channel number (e.g. '02', '14').",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "callSign": {
+          "type": "string",
+          "description": "Short 3-6 character station call sign (e.g. 'MKBHD', 'VERIT').",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "name": {
+          "type": "string",
+          "description": "Full display name of the YouTube channel.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "description": "Channel genre or category.",
+          "enum": ["Tech", "Science", "Gaming", "Music", "Movies", "Coding", "Lifestyle"]
+        },
+        "handle": {
+          "type": "string",
+          "description": "YouTube @handle or identifier.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": ["userId", "channelNumber", "callSign", "name", "category", "handle", "createdAt"]
+    },
+    "ScheduledSlot": {
+      "title": "ScheduledSlot",
+      "description": "A scheduled viewing appointment for a specific YouTube video on the user's TV Guide lineup.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the user who scheduled this viewing slot.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "videoId": {
+          "type": "string",
+          "description": "11-character YouTube video ID.",
+          "minLength": 5,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Video program title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "channelName": {
+          "type": "string",
+          "description": "YouTube creator or channel name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "channelNumber": {
+          "type": "string",
+          "description": "TV Guide channel number where the slot airs.",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "callSign": {
+          "type": "string",
+          "description": "Short station call sign.",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "category": {
+          "type": "string",
+          "description": "Content genre category.",
+          "enum": ["Tech", "Science", "Gaming", "Music", "Movies", "Coding", "Lifestyle"]
+        },
+        "scheduledTimeSlot": {
+          "type": "string",
+          "description": "Half-hour broadcast block label (e.g. '20:00', '20:30', '21:00').",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Duration block in minutes (30, 60, 90, 120)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "User viewing notes or reminder context.",
+          "minLength": 0,
+          "maxLength": 280
+        },
+        "autoTune": {
+          "type": "boolean",
+          "description": "Whether the TV Guide should automatically tune into this video when the scheduled time arrives."
+        },
+        "status": {
+          "type": "string",
+          "description": "Viewing status of the scheduled program.",
+          "enum": ["scheduled", "watched"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when scheduled."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "videoId",
+        "title",
+        "channelName",
+        "channelNumber",
+        "callSign",
+        "category",
+        "scheduledTimeSlot",
+        "durationMinutes",
+        "notes",
+        "autoTune",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/Channel" },
+      "description": "User-saved custom YouTube channels for their personal TV Guide grid."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ScheduledSlot" },
+      "description": "User-scheduled viewing times and DVR appointments for YouTube videos."
+    }
+  }
+}

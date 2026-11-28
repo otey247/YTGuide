@@ -1,0 +1,6 @@
+{
+  "name": "TubeGuide EPG",
+  "description": "A retro 1990s Prevue Channel & TV Guide electronic program guide for your YouTube subscriptions, video recommendations, and scheduled viewing slots.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
